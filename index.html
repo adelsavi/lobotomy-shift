@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070a0d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>脑叶公司：终末十二日收容档案 | Day 39 → Day 50</title>
+  <link rel="stylesheet" href="css/standalone.css?v=130" />
+  <link rel="stylesheet" href="css/lobotomy.css?v=130" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-tag">LOBOTOMY CORP // DAY 39 - 50</span>
+        <h1>脑叶公司：终末十二日收容档案</h1>
+      </div>
+      <div class="top-actions">
+        <button id="btn-quicksave" class="btn-accent" title="一键快速存档（F5 / Ctrl+S）" disabled>⚡ 快存</button>
+        <button id="btn-quickload" class="btn-accent" title="一键回到上次快存点（F9）" disabled>⏪ 快读</button>
+        <button id="btn-toggle-tools" class="btn-ghost" type="button" aria-expanded="false" aria-controls="top-secondary">菜单</button>
+        <div id="top-secondary" class="top-secondary">
+          <button id="btn-audio" class="btn-ghost" title="开启或静音设施配乐与警报音效">🔊 音乐: 开</button>
+          <button id="btn-motion-toggle" class="btn-ghost" title="切换震动/闪光与动画强度">✨ 动效: 完整</button>
+          <button id="btn-jukebox" class="btn-ghost" title="打开留声机与官方原曲 OST 挂载中心">📻 <span id="jukebox-now-label">留声机</span></button>
+          <input id="input-vol" type="range" min="0" max="100" value="45" aria-label="音量" title="音量调节" style="width:62px;accent-color:#4ac26b;cursor:pointer;" />
+          <button id="btn-endings" class="btn-ghost" title="查看脑叶总部 9 结局收集进度">🏆 结局墙 (<span id="ending-count">0</span>/<span id="ending-total">9</span>)</button>
+          <button id="btn-memory-gallery" class="btn-ghost" type="button">🖼 记忆画廊</button>
+          <button id="btn-saveload" class="btn-ghost">💾 存档管理</button>
+          <button id="btn-restart" class="btn-danger-ghost">返回入职大厅</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 1. 脑叶总部专属入职登录大厅 -->
+    <section id="screen-create" class="screen active">
+      <div class="lobo-create-wrap">
+        <div class="create-hero-panel">
+          <div class="hero-banner dynamic-cover" id="dynamic-cover-stage">
+            <div class="cover-parallax-layer" id="cover-parallax-layer">
+              <img src="assets/cg_lab_cover.webp" alt="脑叶公司控制部廊道封面CG" />
+            </div>
+            <div class="cover-atmos-glow"></div>
+            <div class="cover-scanlines"></div>
+            <canvas id="cover-particles" class="cover-particles"></canvas>
+            <div class="hero-banner-overlay">
+              <span class="kicker">L NEST UNDERGROUND FACILITY // D-039 TO D-050 FINAL COUNTDOWN</span>
+              <h2>脑叶公司：终末十二日收容档案</h2>
+              <p class="cover-subline">总历第 39 日增援入职 → 挺至第 50 日光之种终局（共 12 班死线 + 无限深渊）</p>
+            </div>
+          </div>
+          <div class="hero-copy">
+            <p class="hero-quote">“设施已经靠前辈们的血肉硬撑到第 39 天。今天起换你顶上控制部的空柜——要么在第 50 天的光海里带着身边人砸开外闸，要么化作新一批 PE-BOX。”</p>
+            <div class="lore-brief-box">
+              <div class="lb-item"><strong>🕰 为什么从第 39 天入职？</strong><p>L 巢总部「光之种」培育周期共 50 日。前 38 日间，主管 X 与各层 Sephirot 已历经数次崩塌与减员；你在距离第 50 日仅剩最后 12 天的至暗窗口被紧急抽调下井，直面设施里已苏醒的伙伴、秘密与深层恐怖。</p></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="create-contract-card">
+          <div class="contract-head">
+            <div>
+              <span class="badge-red">CONTRACT // 控制部新进干员建档</span>
+              <h2>自由履历捏人与入职契约</h2>
+            </div>
+            <button id="btn-reroll-all" type="button" class="btn-accent" title="随机重新抽取姓名、身世与过往经历">🎲 全部重投履历</button>
+          </div>
+
+          <div class="form-group">
+            <label for="input-name">员工姓名 / 识别代号</label>
+            <div class="input-row">
+              <input id="input-name" type="text" maxlength="14" placeholder="输入姓名（如：莱因 / 诺亚 / 凛）" value="莱因" />
+              <button id="btn-rand-name" type="button" class="btn-secondary">🎲 摇名</button>
+            </div>
+          </div>
+
+          <div class="form-group reroll-box">
+            <div class="reroll-head">
+              <label>🧬 出身身世与过往经历（随机抽选 · 温和均衡加成）</label>
+              <div class="reroll-btns">
+                <button id="btn-reroll-origin" type="button" class="btn-ghost-sm">🎲 换身世</button>
+                <button id="btn-reroll-exp" type="button" class="btn-ghost-sm">🎲 换经历</button>
+              </div>
+            </div>
+            <div id="profile-origin-card" class="origin-card"></div>
+            <div id="profile-exp-list" class="exp-list"></div>
+            <div class="focus-attr-wrap">
+              <span>✨ 自由微调专长（+2 点）：</span>
+              <div id="focus-attr-row" class="focus-attr-row"></div>
+            </div>
+            <div id="profile-stat-strip" class="profile-stat-strip"></div>
+          </div>
+
+          <div class="form-group">
+            <label>入职起步配置（均于总第 39 日 / 第 1 班接入 · 全线 Day 39 → Day 50 共 12 班）</label>
+            <div id="era-grid" class="era-grid"></div>
+          </div>
+
+          <div class="form-group">
+            <label>⚡ 可选高难挑战协议（自由多选 · 提升紧张感与挑战成就）</label>
+            <div id="challenge-grid" class="challenge-grid"></div>
+          </div>
+
+          <div id="ng-plus-box" class="form-group" style="display:none;">
+            <label>✨ 轮回记忆传承（已达成 <span id="ng-end-num">0</span> 个总部结局 · 开局额外 +12 PE-BOX 并自选专长）</label>
+            <select id="select-ng-skill" class="ng-select">
+              <option value="fortitude">勇气 +8（提升 HP 与本能作业成功率）</option>
+              <option value="prudence">谨慎 +8（提升 SP 与洞察作业成功率）</option>
+              <option value="temperance">自律 +8（提升全作业产箱率与沟通）</option>
+              <option value="justice">正义 +8（提升攻速、移动与压迫镇压）</option>
+            </select>
+          </div>
+
+          <div class="contract-footer">
+            <div class="pc-preview-row">
+              <div id="preview-emblem" class="pc-emblem-box"></div>
+              <div id="profile-footer-summary" style="font-size:12px;color:#94a3b8;line-height:1.45;">
+                <strong style="color:#f8fafc;display:block;">初始配发：控制部Ⅰ级工牌</strong>
+                <span>HP 36 · SP 34 · 制式镇压电棍 & 防护服</span>
+              </div>
+            </div>
+            <button id="btn-start-game" class="btn-primary-large">签下契约 · 乘电梯沉入总部 &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 脑叶设施主工作台 -->
+    <section id="screen-lobotomy" class="screen lobo-shell"></section>
+
+    <!-- 弹窗容器 -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-window">
+        <div class="modal-header">
+          <h3 id="modal-title">档案详情</h3>
+          <button id="btn-close-modal" class="btn-close">&times;</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js?v=130"></script>
+  <script src="js/juice.js?v=130"></script>
+  <script src="js/emblems.js?v=130"></script>
+  <script src="js/department_portraits.js?v=130"></script>
+  <script src="js/lobotomy_data.js?v=130"></script>
+  <script src="js/lobotomy_story.js?v=130"></script>
+  <script src="js/lobotomy_achievements.js?v=130"></script>
+  <script src="js/lobotomy.js?v=130"></script>
+  <script src="js/lobotomy_ui.js?v=130"></script>
+  <script src="js/standalone_app.js?v=130"></script>
+</body>
+</html>
