@@ -39,7 +39,9 @@ window.UF.LobotomyUI = (() => {
     shyMood: "happy",
     shyTimer: null,
     cgInspect: null, // { src, title }
-    toast: null // { msg, isBad }
+    toast: null, // { msg, isBad }
+    mobileRosterOpen: false, // 手机端默认收起左侧员工卡以首屏直达操作区
+    mobileMenuOpen: false // 手机端底部悬浮快捷下拉/上拉菜单
   };
 
   function showToast(msg, isBad = true) {
@@ -68,6 +70,7 @@ window.UF.LobotomyUI = (() => {
   let lastPhase = null;
   let lastScrollSnap = { root: 0, main: 0, roster: 0, log: 0, modal: 0 };
   let pendingCombatFx = null;
+  let pendingMobileScroll = null; // "main" | "roster" | "top" | null
 
   function formatCombatLogLine(line) {
     return String(line || "")
@@ -227,6 +230,7 @@ window.UF.LobotomyUI = (() => {
         </section>
       </div>
       ${uiPrefs.workModalAbnoId ? renderWorkAssignModal(state, lab) : ""}
+      ${renderMobileFloatingDock(state, lab)}
       ${uiPrefs.inspectPerson ? renderInspectPersonModal(state, lab) : ""}
       ${uiPrefs.showGuideModal ? renderGuideModal() : ""}
       ${uiPrefs.showStabilizerModal ? renderStabilizerModal(state, lab) : ""}
@@ -449,7 +453,20 @@ window.UF.LobotomyUI = (() => {
     const playerOriginDef = lab.profile?.originId ? (D.PLAYER_ORIGINS || []).find((o) => o.id === lab.profile.originId) : null;
 
     return `
-      <aside class="lobo-left-panel">
+      <aside class="lobo-left-panel ${uiPrefs.mobileRosterOpen ? "mobile-expanded" : ""}">
+        <div class="lobo-mobile-roster-bar">
+          <div class="lmr-summary">
+            <strong>${state.name}</strong>
+            <span class="lmr-badge">${promoTier.roman}级</span>
+            <span class="lmr-vit">♥ ${Math.round(p.hp)}/${p.maxHp}</span>
+            <span class="lmr-sp">🧠 ${Math.round(p.sp)}/${p.maxSp}</span>
+            <span class="lmr-attrs">勇${p.attrs.fortitude} 谨${p.attrs.prudence} 自${p.attrs.temperance} 正${p.attrs.justice}</span>
+          </div>
+          <div class="lmr-actions">
+            ${pendingPromo && lab.phase === "FACILITY" ? `<button type="button" id="btn-mobile-promote" class="lmr-promo-pill">🌟 晋升</button>` : ""}
+            <button type="button" id="btn-toggle-mobile-roster" class="lmr-toggle-btn">${uiPrefs.mobileRosterOpen ? "收起 ▲" : "属性/装备 ▾"}</button>
+          </div>
+        </div>
         <div class="lobo-player-card">
           <div class="lp-head">
             <div class="lp-identity-wrap">
@@ -521,6 +538,114 @@ window.UF.LobotomyUI = (() => {
           </button>
         </div>
       </aside>
+    `;
+  }
+
+  // 手机端常驻底部悬浮导航栏与可展开快捷菜单（仅 <= 980px 渲染样式可见）
+  function renderMobileFloatingDock(state, lab) {
+    const cfg = (D.getDayConfig ? D.getDayConfig(lab.day) : D.DAYS_CONFIG[lab.day]) || D.DAYS_CONFIG[12];
+    const canSwitchTabs = lab.phase === "FACILITY";
+    const recruitedCws = Object.values(lab.squad || {}).filter((c) => c.recruited !== false);
+    const aliveCount = recruitedCws.filter((c) => c.status === "alive").length;
+    const totalSquadCount = recruitedCws.length || 2;
+    const quotaMet = lab.quota >= lab.quotaTarget;
+    const slotsLeft = Math.max(0, (lab.workSlotsMax || 6) - (lab.workSlotsUsed || 0));
+    const slotsMax = lab.workSlotsMax || 6;
+    const meltCnt = Object.values(lab.abnos || {}).filter((a) => a.meltdown).length;
+    const mg = lab.meltdownGauge || 0;
+    const meltLimit = (L.getDeptPerk ? L.getDeptPerk(lab).meltLimit : 2) || 2;
+    const quizLeft = Math.max(0, 2 - (lab.dailyQuizzesUsed ?? (lab.quizDoneToday ? 2 : 0)));
+    const peekLeft = Math.max(0, 2 - (lab.cameraPeeksToday || 0));
+    const hasNewComm = Boolean(L.getAvailableManagerComm?.(lab));
+    const hasAlertDot = hasNewComm || meltCnt > 0 || quotaMet;
+    const corpDay = D.getCorpDay ? D.getCorpDay(lab.day) : 38 + lab.day;
+    const sandwichCount = lab.combatTools?.sandwich || 0;
+    const ampouleCount = lab.combatTools?.ampoule || 0;
+    const canQuickload = Boolean(window.localStorage?.getItem("lobotomy_shift_qs_v1"));
+
+    const drawerHtml = uiPrefs.mobileMenuOpen ? `
+      <div class="lobo-mobile-drawer-backdrop" id="lobo-mobile-drawer-bg">
+        <div class="lobo-mobile-drawer" role="dialog" aria-label="移动端快捷悬浮菜单">
+          <div class="lmd-head">
+            <div class="lmd-status">
+              <strong>DAY ${corpDay} · ${cfg.department}</strong>
+              <span>⚡ 配额 ${lab.quota}/${lab.quotaTarget} · ⏳ 槽 ${slotsLeft}/${slotsMax} · 🔋 ${lab.peBank} PE · ☢ ${meltCnt > 0 ? `${meltCnt}室报警` : `${mg}/${meltLimit}`}</span>
+            </div>
+            <button type="button" id="btn-close-mobile-menu" class="lm-close" aria-label="关闭菜单">&times;</button>
+          </div>
+          ${canSwitchTabs ? `
+            <button type="button" id="btn-dock-endday" class="lmd-endday-btn ${quotaMet ? "ready" : ""}" ${!quotaMet ? "disabled" : ""}>
+              ${quotaMet ? (cfg.ordeal && !lab.ordealTriggeredToday ? "🚨 指标已满 · 迎战考验 & 收班" : "🌙 完成今日指标 · 立即收班") : `⚡ 能源未满（还差 ${lab.quotaTarget - lab.quota} PE 才可收班）`}
+            </button>
+            <div class="lmd-section-title">设施高频操作</div>
+            <div class="lmd-grid">
+              <button type="button" class="lmd-btn ${lab.activeTab === "codex" ? "active" : ""}" data-dock-tab="codex">🏛 收容档案图鉴</button>
+              <button type="button" class="lmd-btn ${hasNewComm ? "alert" : ""}" data-dock-proxy="#btn-open-manager-comm">📡 主管频道${hasNewComm ? " ●" : ""}</button>
+              <button type="button" class="lmd-btn ${lab.stabilizerUsedToday ? "done" : ""}" data-dock-proxy="#btn-open-stabilizer">🎛 稳压校准</button>
+              <button type="button" class="lmd-btn ${quizLeft === 0 ? "done" : ""}" data-dock-proxy="#btn-open-quiz">📝 有奖问答(${quizLeft})</button>
+              <button type="button" class="lmd-btn ${peekLeft === 0 ? "done" : ""}" data-dock-proxy="#btn-observe-camera">👁 偷瞄主管(${peekLeft})</button>
+              <button type="button" class="lmd-btn danger ${lab.dontTouchExplodedToday ? "done" : ""}" data-dock-proxy="#btn-dont-touch">${lab.dontTouchExplodedToday ? "🔒 按钮已封盖" : "🔴 别碰我"}</button>
+              <button type="button" class="lmd-btn" data-dock-sandwich="1" ${sandwichCount <= 0 ? "disabled" : ""}>🥪 吃三明治 (${sandwichCount})</button>
+              <button type="button" class="lmd-btn" data-dock-blackbox="1">🎲 盲盒机 (8 PE · 药×${ampouleCount})</button>
+            </div>
+          ` : ""}
+          <div class="lmd-section-title">系统与快捷定位</div>
+          <div class="lmd-grid">
+            <button type="button" class="lmd-btn" data-dock-global="#btn-quicksave">⚡ 快速存档</button>
+            <button type="button" class="lmd-btn" data-dock-global="#btn-quickload" ${!canQuickload ? "disabled" : ""}>⏪ 快速读档</button>
+            <button type="button" class="lmd-btn" data-dock-roster="1">👤 查看员工与装备</button>
+            <button type="button" class="lmd-btn" data-dock-global="#btn-saveload">💾 存档码管理</button>
+            <button type="button" class="lmd-btn" data-dock-proxy="#btn-lobo-guide">❓ 教程与数值</button>
+            <button type="button" class="lmd-btn" data-dock-proxy="#btn-open-lobo-ach">🏆 脑叶成就墙</button>
+            <button type="button" class="lmd-btn" data-dock-proxy="#btn-lobo-jukebox">🎵 留声机配乐</button>
+            <button type="button" class="lmd-btn" data-dock-top="1">⬆ 回到顶部看板</button>
+          </div>
+        </div>
+      </div>
+    ` : "";
+
+    if (!canSwitchTabs) {
+      return `
+        ${drawerHtml}
+        <div class="lobo-mobile-dock is-compact">
+          <div class="lmdk-pill-row">
+            <button type="button" class="lmdk-pill" data-dock-roster="1">👤 员工状态</button>
+            <button type="button" class="lmdk-pill" data-dock-global="#btn-quicksave">⚡ 快存</button>
+            <button type="button" class="lmdk-pill" data-dock-top="1">⬆ 顶部</button>
+            <button type="button" id="btn-toggle-mobile-menu" class="lmdk-pill primary ${uiPrefs.mobileMenuOpen ? "open" : ""}">☰ 菜单</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      ${drawerHtml}
+      <div class="lobo-mobile-dock" role="navigation" aria-label="手机端快捷悬浮导航">
+        <div class="lmdk-telemetry">
+          <span>⚡ <b>${lab.quota}/${lab.quotaTarget}</b></span>
+          <span>⏳ 槽 <b>${slotsLeft}/${slotsMax}</b></span>
+          <span>🔋 <b>${lab.peBank} PE</b></span>
+          <span class="${meltCnt > 0 ? "is-alert" : ""}">☢ <b>${meltCnt > 0 ? `${meltCnt}警` : `${mg}/${meltLimit}`}</b></span>
+        </div>
+        <div class="lmdk-nav-row">
+          <button type="button" class="lmdk-btn ${lab.activeTab === "facility" ? "active" : ""}" data-dock-tab="facility">
+            <span class="lmdk-ico">🏢</span><span>收容</span>
+          </button>
+          <button type="button" class="lmdk-btn ${lab.activeTab === "squad" ? "active" : ""}" data-dock-tab="squad">
+            <span class="lmdk-ico">👥</span><span>同事 ${aliveCount}/${totalSquadCount}</span>
+          </button>
+          <button type="button" class="lmdk-btn ${lab.activeTab === "patrol" ? "active" : ""}" data-dock-tab="patrol">
+            <span class="lmdk-ico">☕</span><span>巡检(${lab.patrolAp ?? 0})</span>
+          </button>
+          <button type="button" class="lmdk-btn ${lab.activeTab === "armory" ? "active" : ""}" data-dock-tab="armory">
+            <span class="lmdk-ico">⚡</span><span>补给</span>
+          </button>
+          <button type="button" id="btn-toggle-mobile-menu" class="lmdk-btn menu-btn ${quotaMet ? "ready" : ""} ${uiPrefs.mobileMenuOpen ? "active" : ""}">
+            <span class="lmdk-ico">${quotaMet ? "🌙" : "☰"}</span><span>${quotaMet ? "收班" : "菜单"}</span>
+            ${hasAlertDot ? `<i class="lmdk-dot"></i>` : ""}
+          </button>
+        </div>
+      </div>
     `;
   }
 
@@ -2917,6 +3042,117 @@ window.UF.LobotomyUI = (() => {
     const bgGj = el.querySelector("#lobo-gijinka-unlock-bg");
     if (bgGj) bgGj.onclick = (e) => { if (e.target === bgGj) closeGj(); };
 
+    // 手机端折叠员工卡 & 底部悬浮导航栏 / 快捷下拉抽屉事件
+    const btnToggleRoster = el.querySelector("#btn-toggle-mobile-roster");
+    if (btnToggleRoster) {
+      btnToggleRoster.onclick = () => {
+        AudioEngine?.playSfx("click");
+        uiPrefs.mobileRosterOpen = !uiPrefs.mobileRosterOpen;
+        render(state);
+      };
+    }
+    const btnMobPromote = el.querySelector("#btn-mobile-promote");
+    if (btnMobPromote) {
+      btnMobPromote.onclick = () => el.querySelector("#btn-lobo-promote")?.click();
+    }
+    const btnToggleMenu = el.querySelector("#btn-toggle-mobile-menu");
+    if (btnToggleMenu) {
+      btnToggleMenu.onclick = () => {
+        AudioEngine?.playSfx("click");
+        uiPrefs.mobileMenuOpen = !uiPrefs.mobileMenuOpen;
+        render(state);
+      };
+    }
+    const closeMobMenu = () => { uiPrefs.mobileMenuOpen = false; render(state); };
+    const btnCloseMobMenu = el.querySelector("#btn-close-mobile-menu");
+    if (btnCloseMobMenu) btnCloseMobMenu.onclick = closeMobMenu;
+    const bgMobDrawer = el.querySelector("#lobo-mobile-drawer-bg");
+    if (bgMobDrawer) bgMobDrawer.onclick = (e) => { if (e.target === bgMobDrawer) closeMobMenu(); };
+
+    el.querySelectorAll("[data-dock-tab]").forEach((btn) => {
+      btn.onclick = () => {
+        AudioEngine?.playSfx("click");
+        uiPrefs.toast = null;
+        uiPrefs.mobileMenuOpen = false;
+        lab.activeTab = btn.dataset.dockTab;
+        pendingMobileScroll = "main";
+        render(state);
+      };
+    });
+    const btnDockEndDay = el.querySelector("#btn-dock-endday");
+    if (btnDockEndDay) {
+      btnDockEndDay.onclick = () => {
+        uiPrefs.mobileMenuOpen = false;
+        AudioEngine?.playSfx("click");
+        L.triggerDayEndOrOrdeal(state);
+        pendingMobileScroll = "main";
+        render(state);
+      };
+    }
+    el.querySelectorAll("[data-dock-proxy]").forEach((btn) => {
+      btn.onclick = () => {
+        const sel = btn.dataset.dockProxy;
+        uiPrefs.mobileMenuOpen = false;
+        render(state);
+        el.querySelector(sel)?.click();
+      };
+    });
+    el.querySelectorAll("[data-dock-global]").forEach((btn) => {
+      btn.onclick = () => {
+        const sel = btn.dataset.dockGlobal;
+        uiPrefs.mobileMenuOpen = false;
+        render(state);
+        document.querySelector(sel)?.click();
+      };
+    });
+    const btnDockSandwich = el.querySelector("[data-dock-sandwich]");
+    if (btnDockSandwich) {
+      btnDockSandwich.onclick = () => {
+        uiPrefs.mobileMenuOpen = false;
+        const res = L.useSandwichInFacility(state);
+        if (res.ok) { AudioEngine?.playSfx("heal"); showToast(res.msg, false); }
+        else showToast(res.msg, true);
+        render(state);
+      };
+    }
+    const btnDockBlackbox = el.querySelector("[data-dock-blackbox]");
+    if (btnDockBlackbox) {
+      btnDockBlackbox.onclick = () => {
+        uiPrefs.mobileMenuOpen = false;
+        const res = L.rollBlackboxMachine(state);
+        if (res.ok) { AudioEngine?.playSfx("coin"); showToast(res.msg, false); }
+        else showToast(res.msg, true);
+        render(state);
+      };
+    }
+    el.querySelectorAll("[data-dock-roster]").forEach((btn) => {
+      btn.onclick = () => {
+        AudioEngine?.playSfx("click");
+        uiPrefs.mobileMenuOpen = false;
+        uiPrefs.mobileRosterOpen = btn.dataset.dockRoster ? true : !uiPrefs.mobileRosterOpen;
+        pendingMobileScroll = "roster";
+        render(state);
+      };
+    });
+    el.querySelectorAll("[data-dock-top]").forEach((btn) => {
+      btn.onclick = () => {
+        AudioEngine?.playSfx("click");
+        uiPrefs.mobileMenuOpen = false;
+        pendingMobileScroll = "top";
+        render(state);
+      };
+    });
+
+    if (pendingMobileScroll) {
+      const targetMode = pendingMobileScroll;
+      pendingMobileScroll = null;
+      requestAnimationFrame(() => {
+        if (targetMode === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+        else if (targetMode === "roster") el.querySelector(".lobo-left-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        else el.querySelector(".lobo-main-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+
     // 恢复滚轮位置，消除按钮点击后跳回顶部问题
     const mainEl = el.querySelector(".lobo-main-panel");
     const rosterEl = el.querySelector(".lobo-left-roster");
@@ -2956,6 +3192,7 @@ window.UF.LobotomyUI = (() => {
 
   function closeTopOverlay() {
     if (!currentState || !L.inside(currentState)) return false;
+    if (uiPrefs.mobileMenuOpen) { uiPrefs.mobileMenuOpen = false; render(currentState); return true; }
     if ((currentState.flags?.lab?.pendingGijinkaPopups || []).length > 0) { L.dismissGijinkaPopup?.(currentState); render(currentState); return true; }
     if (uiPrefs.cgInspect) { uiPrefs.cgInspect = null; render(currentState); return true; }
     if (uiPrefs.inspectPerson) { uiPrefs.inspectPerson = null; render(currentState); return true; }
