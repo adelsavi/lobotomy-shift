@@ -187,6 +187,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.lobo-hud-day > div {
+  min-width: 0;
 }
 .lobo-day-badge {
   padding: 6px 10px;
@@ -1087,7 +1092,7 @@
   border-radius: 6px;
 }
 .ltp-head { font-size: 12.5px; font-weight: 700; color: #f3d28e; margin-bottom: 10px; }
-.ltp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+.ltp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
 .lobo-tool-card {
   display: flex;
   align-items: center;
@@ -1128,14 +1133,14 @@
 .ec-btns { display: flex; flex-direction: column; gap: 7px; }
 .ec-done-note { font-size: 12px; color: #84e6a7; }
 
-.patrol-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-.patrol-card { padding: 14px; border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; display: flex; flex-direction: column; gap: 8px; }
+.patrol-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.patrol-card { padding: 14px; border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .patrol-card.wide { grid-column: 1 / -1; }
-.pc-head { display: flex; justify-content: space-between; align-items: center; }
+.pc-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
 .pc-head strong { color: #fff; font-size: 15px; }
 .pc-head span { font-size: 11px; padding: 2px 7px; background: rgba(226,191,88,0.18); color: #f3d28e; border-radius: 4px; }
 .patrol-card p { margin: 0; font-size: 12.5px; color: #c7d2dc; line-height: 1.5; flex: 1; }
-.pc-cw-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 4px; }
+.pc-cw-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; margin-top: 4px; }
 .btn-patrol-cw {
   display: flex; align-items: center; gap: 9px; padding: 7px 9px;
   background: rgba(15, 20, 26, 0.88); border: 1px solid rgba(255,255,255,0.18); border-radius: 5px;
@@ -1338,7 +1343,7 @@
 .guide-card p, .guide-card li { margin: 0 0 6px; font-size: 12.5px; color: #d1dae3; line-height: 1.65; }
 .guide-card ul { margin: 0; padding-left: 18px; }
 .guide-card code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; color: #7af0a5; font-family: var(--font-mono); }
-.guide-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.guide-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
 .guide-stat-box {
   padding: 11px 12px;
   background: #151c24;
@@ -1526,7 +1531,7 @@
 .cmb-banner-tools { display: flex; gap: 8px; align-items: center; }
 .cmb-radar-panel {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 12px;
   padding: 12px;
   background: linear-gradient(145deg, rgba(14, 19, 28, 0.96), rgba(18, 25, 36, 0.92));
@@ -2063,7 +2068,7 @@
 
 .supply-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 8px;
   margin-top: 8px;
 }
@@ -2274,7 +2279,7 @@
 
 .guide-visual-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 10px;
 }
 .guide-visual-card {
@@ -2907,9 +2912,34 @@
     width: 100%;
     overflow-x: hidden;
   }
-  .lobo-hud-meters,
+  .lobo-day-badge {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .lobo-hud-meters {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
   .lobo-meter-box,
-  .lobo-meter-box.compact,
+  .lobo-meter-box.compact {
+    flex: none;
+    min-width: 0;
+    width: 100%;
+  }
+  .lobo-meter-head {
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+  .lobo-pe-bank {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 12px;
+    width: 100%;
+  }
   .atc-right,
   .ob-text {
     min-width: 0;
@@ -2934,15 +2964,47 @@
     font-size: 12px;
   }
   .lobo-abno-grid,
+  .ltp-grid,
   .patrol-grid,
+  .pc-cw-btns,
   .supply-grid,
   .arm-train-strip,
   .cmb-enemies-grid,
+  .cmb-radar-panel,
+  .guide-grid-2,
+  .guide-visual-grid,
   .lobo-ach-grid,
   .codex-abno-grid,
   .tut-steps-grid,
   .pick-actor-grid {
     grid-template-columns: 1fr;
+  }
+  .lobo-body-grid > *,
+  .lobo-bounty-strip > *,
+  .lobo-fac-banner > *,
+  .lobo-player-card,
+  .lobo-facility-wrap,
+  .lobo-hud-shell,
+  .lobo-hud-bar,
+  .lobo-hud-day,
+  .lobo-work-stage,
+  .lobo-combat-stage,
+  .lobo-armory-wrap,
+  .lobo-patrol-wrap,
+  .lobo-codex-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .bounty-right {
+    text-align: left;
+    flex-shrink: 1;
+  }
+  .lobo-vn-portrait {
+    right: 2%;
+    max-width: 58%;
+  }
+  .lobo-vn-portrait img {
+    max-width: 100%;
   }
   .lobo-fac-banner,
   .lobo-bounty-strip,

@@ -572,6 +572,12 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 }
 
 @media (max-width: 680px) {
+  .app-shell,
+  .screen,
+  .lobo-create-wrap > * {
+    min-width: 0;
+    max-width: 100%;
+  }
   .app-shell { padding-bottom: env(safe-area-inset-bottom); }
   .top-bar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
   .brand h1 { font-size: 15px; }
